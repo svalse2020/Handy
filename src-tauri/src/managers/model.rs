@@ -541,6 +541,35 @@ impl ModelManager {
         .map(String::from)
         .collect();
 
+        // Virtual model backed by an OpenAI-compatible cloud transcription API.
+        // It is always available because no local model files are required.
+        available_models.insert(
+            crate::cloud_transcription::CLOUD_MODEL_ID.to_string(),
+            ModelInfo {
+                id: crate::cloud_transcription::CLOUD_MODEL_ID.to_string(),
+                name: "Cloud transcription (OpenAI-compatible)".to_string(),
+                description: "Send recordings to a configurable cloud speech-to-text API."
+                    .to_string(),
+                filename: String::new(),
+                source: ModelSource::Local,
+                size_mb: 0,
+                is_downloaded: true,
+                is_downloading: false,
+                partial_size: 0,
+                is_directory: false,
+                engine_type: EngineType::TranscribeCpp,
+                accuracy_score: 0.85,
+                speed_score: 0.85,
+                supports_translation: false,
+                is_recommended: false,
+                supported_languages: whisper_languages.clone(),
+                supports_language_selection: true,
+                is_custom: false,
+                supports_streaming: false,
+                supports_language_detection: true,
+            },
+        );
+
         available_models.insert(
             "small".to_string(),
             ModelInfo {

@@ -17,6 +17,22 @@ Handy was created to fill the gap for a truly open source, extensible speech-to-
 
 Handy isn't trying to be the best speech-to-text app—it's trying to be the most forkable one.
 
+## Cloud transcription (OpenAI-compatible APIs)
+
+Handy also includes a virtual model named `Cloud transcription (OpenAI-compatible)`.
+Select it under Settings → Models, then restart Handy with these environment variables:
+
+```text
+HANDY_TRANSCRIPTION_API_KEY=your-api-key
+HANDY_TRANSCRIPTION_ENDPOINT=https://api.openai.com/v1/audio/transcriptions
+HANDY_TRANSCRIPTION_MODEL=gpt-4o-mini-transcribe
+```
+
+The endpoint and model are optional; the defaults target OpenAI. They can also point
+to any compatible gateway, including a self-hosted Parakeet service. Audio is sent
+to the configured service only when the cloud model is selected. API keys are read
+from the environment and are never committed to the repository.
+
 ## How It Works
 
 1. **Press** a configurable keyboard shortcut to start/stop recording (or use push-to-talk mode)

@@ -487,6 +487,24 @@ impl TranscriptionManager {
         let load_start = std::time::Instant::now();
         debug!("Starting to load model: {}", model_id);
 
+        // Cloud transcription is a virtual model; there is no local engine to
+        // load. Marking it as the current model keeps the normal model-selection
+        // lifecycle working while transcription itself performs the API call.
+        if model_id == crate::cloud_transcription::CLOUD_MODEL_ID {
+            let mut current_model = self.current_model_id.lock().unwrap();
+            *current_model = Some(model_id.to_string());
+            let _ = self.app_handle.emit(
+                "model-state-changed",
+                ModelStateEvent {
+                    event_type: "loading_completed".to_string(),
+                    model_id: Some(model_id.to_string()),
+                    model_name: Some("Cloud transcription (OpenAI-compatible)".to_string()),
+                    error: None,
+                },
+            );
+            return Ok(());
+        }
+
         // Emit loading started event
         let _ = self.app_handle.emit(
             "model-state-changed",
@@ -1183,6 +1201,14 @@ impl TranscriptionManager {
             debug!("Empty audio vector");
             self.maybe_unload_immediately("empty audio");
             return Ok(String::new());
+        }
+
+        let settings = get_settings(&self.app_handle);
+        if settings.selected_model == crate::cloud_transcription::CLOUD_MODEL_ID {
+            let language = (settings.selected_language != "auto")
+                .then_some(settings.selected_language.as_str());
+            let result = crate::cloud_transcription::transcribe(&audio, language)?;
+            return Ok(result);
         }
 
         // Check if model is loaded, if not try to load it
