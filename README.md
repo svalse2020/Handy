@@ -20,8 +20,19 @@ Handy isn't trying to be the best speech-to-text app—it's trying to be the mos
 ## Cloud transcription providers
 
 Handy includes a virtual model named `Cloud transcription (OpenAI-compatible)`.
-Select it under Settings → Models, then configure one of these providers before
-launching Handy:
+Select it under Settings → Models, choose a provider, and enter that provider's
+API key and model in the graphical Cloud transcription settings. The settings
+are stored in Handy's local app settings; API keys are masked in the interface
+and redacted from Rust debug output.
+
+The supported providers are:
+
+- OpenAI, using its audio transcription endpoint
+- Google Gemini, using Gemini's audio-capable generate-content endpoint
+- NVIDIA NIM or another OpenAI-compatible Parakeet gateway
+
+For unattended or development setups, the same values can be supplied through
+environment variables. Environment variables override the graphical settings:
 
 OpenAI:
 
@@ -50,9 +61,9 @@ HANDY_TRANSCRIPTION_MODEL=parakeet-tdt-0.6b-v2
 ```
 
 Audio is sent only when the cloud model is selected, and API keys are never
-committed to the repository. NVIDIA Build’s hosted Parakeet page currently
+committed to the repository. NVIDIA Build's hosted Parakeet page currently
 documents a Riva gRPC endpoint; the NVIDIA adapter here targets HTTP-enabled
-NIM or compatible gateways. Google’s adapter uses Gemini audio understanding
+NIM or compatible gateways. Google's adapter uses Gemini audio understanding
 with inline WAV audio for short dictation clips.
 
 ## How It Works

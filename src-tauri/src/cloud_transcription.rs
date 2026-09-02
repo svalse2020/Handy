@@ -1,5 +1,8 @@
 //! Cloud speech-to-text provider adapters.
 
+use crate::settings::{
+    AppSettings, CLOUD_PROVIDER_GOOGLE, CLOUD_PROVIDER_NVIDIA, CLOUD_PROVIDER_OPENAI,
+};
 use anyhow::{anyhow, Result};
 use base64::Engine;
 use reqwest::blocking::{multipart, Client};
@@ -60,32 +63,46 @@ struct GoogleResponsePart {
 /// - HANDY_TRANSCRIPTION_API_KEY: required provider key
 /// - HANDY_TRANSCRIPTION_ENDPOINT: optional for OpenAI/NVIDIA
 /// - HANDY_TRANSCRIPTION_MODEL: optional model override
-pub fn transcribe(audio: &[f32], language: Option<&str>) -> Result<String> {
+pub fn transcribe(audio: &[f32], language: Option<&str>, settings: &AppSettings) -> Result<String> {
+    let configured_provider = std::env::var("HANDY_TRANSCRIPTION_PROVIDER")
+        .unwrap_or_else(|_| settings.cloud_transcription_provider.clone())
+        .to_lowercase();
+    let provider = match configured_provider.as_str() {
+        "gemini" => CLOUD_PROVIDER_GOOGLE,
+        "openai-compatible" => CLOUD_PROVIDER_OPENAI,
+        other => other,
+    };
     let api_key = std::env::var("HANDY_TRANSCRIPTION_API_KEY")
-        .map_err(|_| anyhow!("HANDY_TRANSCRIPTION_API_KEY is not set"))?;
+        .ok()
+        .or_else(|| settings.cloud_transcription_api_keys.get(provider).cloned())
+        .ok_or_else(|| anyhow!("No API key configured for cloud provider '{}'", provider))?;
     if api_key.trim().is_empty() {
-        return Err(anyhow!("HANDY_TRANSCRIPTION_API_KEY is empty"));
+        return Err(anyhow!(
+            "API key for cloud provider '{}' is empty",
+            provider
+        ));
     }
     let wav = encode_wav(audio)?;
-    let provider = std::env::var("HANDY_TRANSCRIPTION_PROVIDER")
-        .unwrap_or_else(|_| "openai".to_string())
-        .to_lowercase();
 
     match provider.as_str() {
-        "google" | "gemini" => transcribe_google(&api_key, &wav, language),
-        "nvidia" => transcribe_openai_compatible(
+        CLOUD_PROVIDER_GOOGLE => transcribe_google(&api_key, &wav, language, settings),
+        CLOUD_PROVIDER_NVIDIA => transcribe_openai_compatible(
             &api_key,
             &wav,
             language,
+            &provider,
             "parakeet-tdt-0.6b-v2",
             None,
+            settings,
         ),
-        "openai" | "openai-compatible" => transcribe_openai_compatible(
+        CLOUD_PROVIDER_OPENAI => transcribe_openai_compatible(
             &api_key,
             &wav,
             language,
+            &provider,
             DEFAULT_OPENAI_MODEL,
             Some(DEFAULT_OPENAI_ENDPOINT),
+            settings,
         ),
         other => Err(anyhow!(
             "Unknown cloud transcription provider '{}'; use openai, google, or nvidia",
@@ -98,15 +115,29 @@ fn transcribe_openai_compatible(
     api_key: &str,
     wav: &[u8],
     language: Option<&str>,
+    provider: &str,
     default_model: &str,
     default_endpoint: Option<&str>,
+    settings: &AppSettings,
 ) -> Result<String> {
     let endpoint = std::env::var("HANDY_TRANSCRIPTION_ENDPOINT")
         .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            settings
+                .cloud_transcription_endpoints
+                .get(provider)
+                .cloned()
+        })
+        .filter(|value| !value.trim().is_empty())
         .or_else(|| default_endpoint.map(str::to_string))
-        .ok_or_else(|| anyhow!("HANDY_TRANSCRIPTION_ENDPOINT is required for NVIDIA"))?;
+        .ok_or_else(|| anyhow!("A transcription endpoint is required for NVIDIA"))?;
     let model = std::env::var("HANDY_TRANSCRIPTION_MODEL")
-        .unwrap_or_else(|_| default_model.to_string());
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| settings.cloud_transcription_models.get(provider).cloned())
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| default_model.to_string());
     let mut form = multipart::Form::new()
         .text("model", model)
         .text("response_format", "json")
@@ -133,12 +164,26 @@ fn transcribe_openai_compatible(
     Ok(response.json::<TranscriptionResponse>()?.text)
 }
 
-fn transcribe_google(api_key: &str, wav: &[u8], language: Option<&str>) -> Result<String> {
+fn transcribe_google(
+    api_key: &str,
+    wav: &[u8],
+    language: Option<&str>,
+    settings: &AppSettings,
+) -> Result<String> {
     let model = std::env::var("HANDY_TRANSCRIPTION_MODEL")
-        .unwrap_or_else(|_| DEFAULT_GOOGLE_MODEL.to_string());
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            settings
+                .cloud_transcription_models
+                .get(CLOUD_PROVIDER_GOOGLE)
+                .cloned()
+        })
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| DEFAULT_GOOGLE_MODEL.to_string());
     let endpoint = format!(
-        "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
-        model, api_key
+        "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
+        model
     );
     let language_hint = language
         .filter(|value| !value.is_empty() && *value != "auto")
@@ -158,11 +203,20 @@ fn transcribe_google(api_key: &str, wav: &[u8], language: Option<&str>) -> Resul
             ],
         }],
     };
-    let response = Client::builder().build()?.post(endpoint).json(&body).send()?;
+    let response = Client::builder()
+        .build()?
+        .post(endpoint)
+        .header("x-goog-api-key", api_key)
+        .json(&body)
+        .send()?;
     let status = response.status();
     if !status.is_success() {
         let body = response.text().unwrap_or_default();
-        return Err(anyhow!("Google transcription failed ({}): {}", status, body));
+        return Err(anyhow!(
+            "Google transcription failed ({}): {}",
+            status,
+            body
+        ));
     }
     response
         .json::<GoogleResponse>()?

@@ -379,6 +379,16 @@ pub struct AppSettings {
     pub whats_new_last_seen_version: String,
     #[serde(default = "default_model")]
     pub selected_model: String,
+    /// Active cloud transcription provider used by the virtual cloud model.
+    #[serde(default = "default_cloud_transcription_provider")]
+    pub cloud_transcription_provider: String,
+    /// API keys are redacted from Debug output by SecretMap.
+    #[serde(default = "default_cloud_transcription_api_keys")]
+    pub cloud_transcription_api_keys: SecretMap,
+    #[serde(default = "default_cloud_transcription_models")]
+    pub cloud_transcription_models: HashMap<String, String>,
+    #[serde(default = "default_cloud_transcription_endpoints")]
+    pub cloud_transcription_endpoints: HashMap<String, String>,
     #[serde(default)]
     pub onboarding_completed: bool,
     #[serde(default = "default_always_on_microphone")]
@@ -496,6 +506,91 @@ pub struct AppSettings {
 
 fn default_model() -> String {
     "".to_string()
+}
+
+pub const CLOUD_PROVIDER_OPENAI: &str = "openai";
+pub const CLOUD_PROVIDER_GOOGLE: &str = "google";
+pub const CLOUD_PROVIDER_NVIDIA: &str = "nvidia";
+
+fn default_cloud_transcription_provider() -> String {
+    CLOUD_PROVIDER_OPENAI.to_string()
+}
+
+fn default_cloud_transcription_api_keys() -> SecretMap {
+    SecretMap(HashMap::from([
+        (CLOUD_PROVIDER_OPENAI.to_string(), String::new()),
+        (CLOUD_PROVIDER_GOOGLE.to_string(), String::new()),
+        (CLOUD_PROVIDER_NVIDIA.to_string(), String::new()),
+    ]))
+}
+
+fn default_cloud_transcription_models() -> HashMap<String, String> {
+    HashMap::from([
+        (
+            CLOUD_PROVIDER_OPENAI.to_string(),
+            "gpt-4o-mini-transcribe".to_string(),
+        ),
+        (
+            CLOUD_PROVIDER_GOOGLE.to_string(),
+            "gemini-2.5-flash".to_string(),
+        ),
+        (
+            CLOUD_PROVIDER_NVIDIA.to_string(),
+            "parakeet-tdt-0.6b-v2".to_string(),
+        ),
+    ])
+}
+
+fn default_cloud_transcription_endpoints() -> HashMap<String, String> {
+    HashMap::from([
+        (
+            CLOUD_PROVIDER_OPENAI.to_string(),
+            "https://api.openai.com/v1/audio/transcriptions".to_string(),
+        ),
+        (CLOUD_PROVIDER_GOOGLE.to_string(), String::new()),
+        (CLOUD_PROVIDER_NVIDIA.to_string(), String::new()),
+    ])
+}
+
+fn ensure_cloud_transcription_defaults(settings: &mut AppSettings) -> bool {
+    let defaults = get_default_settings();
+    let mut changed = false;
+
+    if !matches!(
+        settings.cloud_transcription_provider.as_str(),
+        CLOUD_PROVIDER_OPENAI | CLOUD_PROVIDER_GOOGLE | CLOUD_PROVIDER_NVIDIA
+    ) {
+        settings.cloud_transcription_provider = default_cloud_transcription_provider();
+        changed = true;
+    }
+
+    for (provider, key) in defaults.cloud_transcription_api_keys.iter() {
+        if !settings.cloud_transcription_api_keys.contains_key(provider) {
+            settings
+                .cloud_transcription_api_keys
+                .insert(provider.clone(), key.clone());
+            changed = true;
+        }
+    }
+    for (provider, model) in defaults.cloud_transcription_models {
+        if !settings.cloud_transcription_models.contains_key(&provider) {
+            settings.cloud_transcription_models.insert(provider, model);
+            changed = true;
+        }
+    }
+    for (provider, endpoint) in defaults.cloud_transcription_endpoints {
+        if !settings
+            .cloud_transcription_endpoints
+            .contains_key(&provider)
+        {
+            settings
+                .cloud_transcription_endpoints
+                .insert(provider, endpoint);
+            changed = true;
+        }
+    }
+
+    changed
 }
 
 const CURRENT_SETTINGS_SCHEMA_VERSION: u32 = 2;
@@ -898,6 +993,10 @@ pub fn get_default_settings() -> AppSettings {
         show_whats_new_on_update: default_show_whats_new_on_update(),
         whats_new_last_seen_version: default_whats_new_last_seen_version(),
         selected_model: "".to_string(),
+        cloud_transcription_provider: default_cloud_transcription_provider(),
+        cloud_transcription_api_keys: default_cloud_transcription_api_keys(),
+        cloud_transcription_models: default_cloud_transcription_models(),
+        cloud_transcription_endpoints: default_cloud_transcription_endpoints(),
         onboarding_completed: false,
         always_on_microphone: false,
         selected_microphone: None,
@@ -1030,6 +1129,9 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
     };
 
     if ensure_post_process_defaults(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+    if ensure_cloud_transcription_defaults(&mut settings) {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 

@@ -1,13 +1,13 @@
 mod actions;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod apple_intelligence;
-mod cloud_transcription;
 mod audio_feedback;
 pub mod audio_toolkit;
 mod autostart;
 mod catalog;
 pub mod cli;
 mod clipboard;
+mod cloud_transcription;
 mod commands;
 mod helpers;
 mod input;
@@ -647,6 +647,10 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_post_process_base_url_setting,
             shortcut::change_post_process_api_key_setting,
             shortcut::change_post_process_model_setting,
+            shortcut::change_cloud_transcription_provider_setting,
+            shortcut::change_cloud_transcription_api_key_setting,
+            shortcut::change_cloud_transcription_model_setting,
+            shortcut::change_cloud_transcription_endpoint_setting,
             shortcut::set_post_process_provider,
             shortcut::fetch_post_process_models,
             shortcut::add_post_process_prompt,

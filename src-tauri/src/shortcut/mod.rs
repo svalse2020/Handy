@@ -1085,6 +1085,82 @@ pub fn change_post_process_model_setting(
     Ok(())
 }
 
+fn validate_cloud_provider(provider_id: &str) -> Result<(), String> {
+    match provider_id {
+        settings::CLOUD_PROVIDER_OPENAI
+        | settings::CLOUD_PROVIDER_GOOGLE
+        | settings::CLOUD_PROVIDER_NVIDIA => Ok(()),
+        other => Err(format!(
+            "Unknown cloud transcription provider '{}'; use openai, google, or nvidia",
+            other
+        )),
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_cloud_transcription_provider_setting(
+    app: AppHandle,
+    provider_id: String,
+) -> Result<(), String> {
+    validate_cloud_provider(&provider_id)?;
+    let mut settings = settings::get_settings(&app);
+    settings.cloud_transcription_provider = provider_id;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_cloud_transcription_api_key_setting(
+    app: AppHandle,
+    provider_id: String,
+    api_key: String,
+) -> Result<(), String> {
+    validate_cloud_provider(&provider_id)?;
+    let mut settings = settings::get_settings(&app);
+    settings
+        .cloud_transcription_api_keys
+        .insert(provider_id, api_key);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_cloud_transcription_model_setting(
+    app: AppHandle,
+    provider_id: String,
+    model: String,
+) -> Result<(), String> {
+    validate_cloud_provider(&provider_id)?;
+    if model.trim().is_empty() {
+        return Err("Cloud transcription model cannot be empty".to_string());
+    }
+    let mut settings = settings::get_settings(&app);
+    settings
+        .cloud_transcription_models
+        .insert(provider_id, model.trim().to_string());
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_cloud_transcription_endpoint_setting(
+    app: AppHandle,
+    provider_id: String,
+    endpoint: String,
+) -> Result<(), String> {
+    validate_cloud_provider(&provider_id)?;
+    let mut settings = settings::get_settings(&app);
+    settings
+        .cloud_transcription_endpoints
+        .insert(provider_id, endpoint.trim().to_string());
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn set_post_process_provider(app: AppHandle, provider_id: String) -> Result<(), String> {

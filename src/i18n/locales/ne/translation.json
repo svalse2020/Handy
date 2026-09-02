@@ -213,6 +213,37 @@
         "streaming": "लाइभ ट्रान्सक्रिप्सन समर्थन गर्ने मोडेलहरू फिल्टर गर्नुहोस्",
         "translation": "अङ्ग्रेजीमा अनुवाद समर्थन गर्ने मोडेलहरू फिल्टर गर्नुहोस्"
       },
+      "cloud": {
+        "title": "Cloud transcription",
+        "description": "Choose a cloud provider and configure its credentials. Audio is sent to the selected provider when the cloud model is active.",
+        "provider": {
+          "title": "Provider",
+          "description": "Select which cloud speech-to-text service Handy should use.",
+          "openai": "OpenAI",
+          "google": "Google Gemini",
+          "nvidia": "NVIDIA NIM / Parakeet gateway"
+        },
+        "providers": {
+          "openai": "OpenAI",
+          "google": "Google Gemini",
+          "nvidia": "NVIDIA NIM / Parakeet gateway"
+        },
+        "apiKey": {
+          "title": "API key",
+          "description": "The key is stored in Handy's settings and is not shown in logs.",
+          "placeholder": "Enter API key..."
+        },
+        "model": {
+          "title": "Model",
+          "description": "The model identifier used by the selected provider.",
+          "placeholder": "Enter model name..."
+        },
+        "endpoint": {
+          "title": "Transcription endpoint",
+          "description": "The HTTP transcription endpoint. OpenAI uses its standard endpoint; NVIDIA requires an HTTP-enabled NIM or compatible gateway.",
+          "placeholder": "https://.../audio/transcriptions"
+        }
+      },
       "rescan": {
         "label": "फेरि स्क्यान गर्नुहोस्",
         "tooltip": "Handy बाहिरबाट मोडेल फोल्डर वा Hugging Face क्यासमा थपिएका मोडेलहरू फेरि स्क्यान गर्नुहोस्"

@@ -1207,7 +1207,7 @@ impl TranscriptionManager {
         if settings.selected_model == crate::cloud_transcription::CLOUD_MODEL_ID {
             let language = (settings.selected_language != "auto")
                 .then_some(settings.selected_language.as_str());
-            let result = crate::cloud_transcription::transcribe(&audio, language)?;
+            let result = crate::cloud_transcription::transcribe(&audio, language, &settings)?;
             return Ok(result);
         }
 

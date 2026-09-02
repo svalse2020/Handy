@@ -173,6 +173,37 @@
       "yourModels": "已下载的模型",
       "availableModels": "可供下载",
       "searchPlaceholder": "按名称搜索模型…",
+      "cloud": {
+        "title": "Cloud transcription",
+        "description": "Choose a cloud provider and configure its credentials. Audio is sent to the selected provider when the cloud model is active.",
+        "provider": {
+          "title": "Provider",
+          "description": "Select which cloud speech-to-text service Handy should use.",
+          "openai": "OpenAI",
+          "google": "Google Gemini",
+          "nvidia": "NVIDIA NIM / Parakeet gateway"
+        },
+        "providers": {
+          "openai": "OpenAI",
+          "google": "Google Gemini",
+          "nvidia": "NVIDIA NIM / Parakeet gateway"
+        },
+        "apiKey": {
+          "title": "API key",
+          "description": "The key is stored in Handy's settings and is not shown in logs.",
+          "placeholder": "Enter API key..."
+        },
+        "model": {
+          "title": "Model",
+          "description": "The model identifier used by the selected provider.",
+          "placeholder": "Enter model name..."
+        },
+        "endpoint": {
+          "title": "Transcription endpoint",
+          "description": "The HTTP transcription endpoint. OpenAI uses its standard endpoint; NVIDIA requires an HTTP-enabled NIM or compatible gateway.",
+          "placeholder": "https://.../audio/transcriptions"
+        }
+      },
       "rescan": {
         "label": "重新扫描",
         "tooltip": "重新扫描在 Handy 之外添加到模型文件夹或 Hugging Face 缓存中的模型"
